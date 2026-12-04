@@ -22,6 +22,7 @@ export type Database = {
           trade_count: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -54,6 +55,7 @@ export type Database = {
           timeframe: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           entry: number
@@ -100,6 +102,7 @@ export type Database = {
           venue: string
           vpin: number | null
         }
+        ComputedFields: never
         Insert: {
           branching?: number | null
           created_at?: string
