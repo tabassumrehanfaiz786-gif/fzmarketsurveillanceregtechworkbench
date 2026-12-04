@@ -95,6 +95,7 @@ export type Database = {
           detected_at: string
           id: string
           instrument: string
+          metrics: NonNullable<Json>
           reasons: string[]
           score: number
           source: string
@@ -109,6 +110,7 @@ export type Database = {
           detected_at?: string
           id: string
           instrument?: string
+          metrics?: NonNullable<Json>
           reasons?: string[]
           score: number
           source?: string
@@ -122,6 +124,7 @@ export type Database = {
           detected_at?: string
           id?: string
           instrument?: string
+          metrics?: NonNullable<Json>
           reasons?: string[]
           score?: number
           source?: string
