@@ -27,3 +27,8 @@
 - [x] Pure desk engine with tests, /desk page with sweep vs RFQ vs iceberg slicer and LIS card.
 - Hawkes 10k strategy mode (done)
 - [x] VPIN, entry slippage model, GPT-6.1 Terra coach, /compliance regulatory mapping
+
+# Market surveillance blueprint
+- [ ] Connect live public market feeds to the three research engines and show all ten typology assessments.
+- [ ] Extend the background scan to save triggered aggregate indicators and configure its managed once-per-minute schedule.
+- [ ] Verify metric persistence, unauthorized endpoint rejection, tests, and current build.

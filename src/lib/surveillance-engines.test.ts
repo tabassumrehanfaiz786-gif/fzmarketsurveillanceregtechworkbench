@@ -17,6 +17,7 @@ const base: SurveillanceMetrics = {
   return60sPct: null,
   spotPerpBasisBps: null,
   referenceDeviationPct: null,
+  coinbaseDeviationPct: null,
   spreadExpansionRatio: null,
 };
 
@@ -29,6 +30,7 @@ describe("market surveillance engines", () => {
     const activity = quoteTradeActivityProxy([1000, 2000, 3000], [1000], 3000, 5000);
     expect(activity).toEqual({ quotePackets: 3, tradePrints: 1, ratio: 3 });
     expect(quoteTradeActivityProxy([1000], [], 1000).ratio).toBeNull();
+    expect(quoteTradeActivityProxy([], [1000], 1000).ratio).toBeNull();
   });
 
   it("detects only the >50:1 prototype quote-activity proxy threshold", () => {
@@ -70,6 +72,7 @@ describe("market surveillance engines", () => {
     expect(readings.return60sPct).toBeCloseTo(1);
     expect(readings.spotPerpBasisBps).toBeCloseTo(19.8, 1);
     expect(readings.referenceDeviationPct).toBeCloseTo(0.198, 2);
+    expect(readings.coinbaseDeviationPct).toBe(0);
     expect(readings.spreadExpansionRatio).toBeCloseTo(2);
   });
 

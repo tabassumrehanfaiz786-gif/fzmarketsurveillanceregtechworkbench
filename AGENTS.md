@@ -23,3 +23,5 @@
 - Hawkes cascade radar (/): pure src/lib/hawkes.ts estimates branching ratio from live Coinbase prints; display-only, never touches strategy decisions.
 - VPIN gauge uses pure src/lib/vpin.ts on live Coinbase prints (display-only); strategy entries pay pure entrySlippage (half spread + ATR·(n−0.4)⁺·impact) recorded on trades.
 - Market-abuse incident registry (pure src/lib/incidents.ts) and /stor, /killswitch benches are display/test only: they draft reports and simulate controls but never file STORs, send orders, or change strategy decisions.
+- Browser surveillance metrics stay in a bounded public-feed hook and pure assessment engine; packet proxies must never be described as exchange order-to-trade records.
+- Scheduled scans store only triggered aggregate public-feed indicators; identity-dependent or feed-incomplete typologies remain unavailable and no report is filed automatically.

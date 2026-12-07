@@ -19,6 +19,7 @@ export type SurveillanceMetrics = QuoteActivity & {
   return60sPct: number | null;
   spotPerpBasisBps: number | null;
   referenceDeviationPct: number | null;
+  coinbaseDeviationPct: number | null;
   spreadExpansionRatio: number | null;
 };
 
@@ -73,7 +74,7 @@ export function quoteTradeActivityProxy(
   const start = now - windowMs;
   const quotePackets = quoteTimes.filter((time) => time >= start && time <= now).length;
   const tradePrints = tradeTimes.filter((time) => time >= start && time <= now).length;
-  return { quotePackets, tradePrints, ratio: tradePrints > 0 ? quotePackets / tradePrints : null };
+  return { quotePackets, tradePrints, ratio: quotePackets > 0 && tradePrints > 0 ? quotePackets / tradePrints : null };
 }
 
 function median(values: number[]): number | null {
@@ -86,11 +87,12 @@ function median(values: number[]): number | null {
   return low === undefined ? high : (low + high) / 2;
 }
 
-export function deriveCrossVenueReadings(history: MarketPoint[], now: number): Pick<SurveillanceMetrics, "return60sPct" | "spotPerpBasisBps" | "referenceDeviationPct" | "spreadExpansionRatio"> {
+export function deriveCrossVenueReadings(history: MarketPoint[], now: number): Pick<SurveillanceMetrics, "return60sPct" | "spotPerpBasisBps" | "referenceDeviationPct" | "coinbaseDeviationPct" | "spreadExpansionRatio"> {
   const recent = history.filter((point) => point.time >= now - 60_000 && point.time <= now);
   const firstSpot = recent.find((point) => point.spotMid != null && point.time <= now - 30_000)?.spotMid ?? null;
   const lastSpot = [...recent].reverse().find((point) => point.spotMid != null)?.spotMid ?? null;
   const current = [...recent].reverse().find((point) => point.spotMid != null && point.perpMid != null);
+  const currentCoinbase = [...recent].reverse().find((point) => point.spotMid != null && point.coinbaseMid != null);
   const baseline = median(recent.slice(0, -1).map((point) => point.spotSpreadBps).filter((value): value is number => value != null && value > 0));
   const currentSpread = [...recent].reverse().find((point) => point.spotSpreadBps != null && point.spotSpreadBps > 0)?.spotSpreadBps ?? null;
   const spotPerpBasisBps = current?.spotMid && current.perpMid
@@ -99,11 +101,15 @@ export function deriveCrossVenueReadings(history: MarketPoint[], now: number): P
   const referenceDeviationPct = current?.spotMid && current.perpMid
     ? (Math.abs(current.perpMid - current.spotMid) / current.spotMid) * 100
     : null;
+  const coinbaseDeviationPct = currentCoinbase?.spotMid && currentCoinbase.coinbaseMid
+    ? (Math.abs(currentCoinbase.coinbaseMid - currentCoinbase.spotMid) / currentCoinbase.spotMid) * 100
+    : null;
 
   return {
     return60sPct: firstSpot && lastSpot ? ((lastSpot - firstSpot) / firstSpot) * 100 : null,
     spotPerpBasisBps,
     referenceDeviationPct,
+    coinbaseDeviationPct,
     spreadExpansionRatio: baseline && currentSpread ? currentSpread / baseline : null,
   };
 }
