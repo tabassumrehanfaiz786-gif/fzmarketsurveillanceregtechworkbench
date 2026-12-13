@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { fromSnapshot } from './order-book';
-import { applyMarketDepth, binDepth, bubbleRadius, MACRO_MIN, MACRO_MAX, recordVolume, volumeSince } from './bookmap';
+import { adjustSpotRangeUsd, applyMarketDepth, binDepth, bubbleRadius, MACRO_MIN, MACRO_MAX, recordVolume, SPOT_DEFAULT_RANGE_USD, SPOT_MAX_RANGE_USD, SPOT_MIN_RANGE_USD, spotPriceBounds, spotPriceStep, volumeSince } from './bookmap';
 describe('Dual Bookmap', () => {
+  it('centers Spot range at the live price with the default $50k on each side', () => {
+    expect(SPOT_DEFAULT_RANGE_USD).toBe(50_000);
+    expect(spotPriceBounds(95_000, SPOT_DEFAULT_RANGE_USD)).toEqual({ min: 45_000, max: 145_000 });
+  });
+  it('adjusts the Spot range in $10k steps and clamps both ends', () => {
+    expect(adjustSpotRangeUsd(50_000, 1)).toBe(60_000);
+    expect(adjustSpotRangeUsd(SPOT_MAX_RANGE_USD, 1)).toBe(SPOT_MAX_RANGE_USD);
+    expect(adjustSpotRangeUsd(SPOT_MIN_RANGE_USD, -1)).toBe(SPOT_MIN_RANGE_USD);
+  });
+  it('uses coarser Spot price bins as the selected range widens', () => {
+    expect(spotPriceStep(5_000)).toBe(50);
+    expect(spotPriceStep(15_000)).toBe(100);
+    expect(spotPriceStep(30_000)).toBe(250);
+    expect(spotPriceStep(50_000)).toBe(500);
+    expect(spotPriceStep(75_000)).toBe(1000);
+  });
   it('aggregates observed BTC depth in the requested 40k–100k range', () => {
     const book = fromSnapshot({ lastUpdateId: 1, bids: [['40000', '2'], ['40500', '3'], ['39999', '9']], asks: [['100000', '4'], ['100001', '8']] });
     const bins = binDepth(book, 1000, MACRO_MIN, MACRO_MAX);

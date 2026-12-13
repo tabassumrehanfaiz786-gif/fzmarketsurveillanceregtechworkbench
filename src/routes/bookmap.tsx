@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Pause, Play, Radio, Maximize2 } from 'lucide-react';
+import { Minus, Pause, Play, Plus, Radio, Maximize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MarketCanvas } from '@/components/bookmap/market-canvas';
 import { useBookmap } from '@/hooks/use-bookmap';
-import { volumeSince, type MarketData } from '@/lib/bookmap';
+import { adjustSpotRangeUsd, SPOT_DEFAULT_RANGE_USD, SPOT_MAX_RANGE_USD, SPOT_MIN_RANGE_USD, volumeSince, type MarketData } from '@/lib/bookmap';
 import { cn } from '@/lib/utils';
 
 export const Route = createFileRoute('/bookmap')({
@@ -24,7 +24,8 @@ function BookmapPage() {
   const spot = useBookmap('spot'), perps = useBookmap('perps');
   const [frozen, setFrozen] = useState<{ spot: MarketData; perps: MarketData } | null>(null);
   const [tab, setTab] = useState('spot');
-  const [scale, setScale] = useState('reference');
+  const [scale, setScale] = useState('micro');
+  const [spotRangeUsd, setSpotRangeUsd] = useState(SPOT_DEFAULT_RANGE_USD);
   const [minutes, setMinutes] = useState(5);
   const [bubbleMin, setBubbleMin] = useState(0.5);
   const shownSpot = frozen?.spot ?? spot, shownPerps = frozen?.perps ?? perps;
@@ -39,7 +40,13 @@ function BookmapPage() {
       </nav>
     </header>
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2">
-      <label className="flex items-center gap-2 text-muted-foreground">DEPTH <select aria-label="Bookmap price scale" value={scale} onChange={e => setScale(e.target.value)} className="h-7 max-w-full border border-border bg-card px-1 text-foreground"><option value="reference">Spot macro / Perps micro</option><option value="macro">Both $40k–$100k</option><option value="micro">Both near price</option></select></label>
+      <div className="flex items-center gap-1 text-muted-foreground" aria-label="Spot price range controls">
+        <span className="mr-1">SPOT RANGE</span>
+        <Button type="button" variant="outline" size="icon" className="size-7" aria-label="Decrease Spot price range" disabled={spotRangeUsd <= SPOT_MIN_RANGE_USD} onClick={() => setSpotRangeUsd(value => adjustSpotRangeUsd(value, -1))}><Minus className="size-3" /></Button>
+        <span className="min-w-[7.5rem] text-center text-bookmap-cyan" data-testid="spot-price-range" aria-live="polite">±${(spotRangeUsd / 1000).toLocaleString('en-US', { maximumFractionDigits: 0 })}K each side</span>
+        <Button type="button" variant="outline" size="icon" className="size-7" aria-label="Increase Spot price range" disabled={spotRangeUsd >= SPOT_MAX_RANGE_USD} onClick={() => setSpotRangeUsd(value => adjustSpotRangeUsd(value, 1))}><Plus className="size-3" /></Button>
+      </div>
+      <label className="flex items-center gap-2 text-muted-foreground">PERPS SCALE <select aria-label="Perpetual price scale" value={scale} onChange={e => setScale(e.target.value)} className="h-7 max-w-full border border-border bg-card px-1 text-foreground"><option value="micro">Near price</option><option value="macro">Fixed $40k–$100k</option></select></label>
       <label className="flex items-center gap-2 text-muted-foreground">TIME <select aria-label="Bookmap timeline" value={minutes} onChange={e => setMinutes(+e.target.value)} className="h-7 border border-border bg-card px-1 text-foreground"><option value={1}>1m</option><option value={5}>5m</option><option value={10}>10m</option></select></label>
       <label className="flex items-center gap-2 text-muted-foreground">BUBBLES <select aria-label="Minimum execution bubble size" value={bubbleMin} onChange={e => setBubbleMin(+e.target.value)} className="h-7 border border-border bg-card px-1 text-foreground"><option value={0}>All</option><option value={0.5}>≥ 0.5 BTC</option><option value={1}>≥ 1 BTC</option><option value={5}>≥ 5 BTC</option></select></label>
       <span className="ml-auto text-bookmap-cyan">{frozen ? 'PAUSED VIEW' : 'LIVE CAPTURE'} <span className="text-muted-foreground">· UTC</span></span>
@@ -69,7 +76,7 @@ function BookmapPage() {
               <h2 className="bookmap-label w-40 px-4 py-1.5 font-display text-base font-semibold">{d.market === 'spot' ? 'S P O T' : 'P E R P S'}</h2>
               <div className="px-2 py-1 text-right"><div className="text-sm font-semibold text-bookmap-cyan" data-testid={`${d.market}-price`}>{price(d.price)}</div><div className={cn('flex items-center justify-end gap-1 uppercase', d.status === 'live' && d.tick - d.lastDepth < 5000 ? 'text-up' : 'text-down')}><Radio className="size-2.5" />{d.status}</div></div>
             </div>
-            <div className="h-[640px] 2xl:h-[740px]"><MarketCanvas data={d} macro={scale === 'macro' || (scale === 'reference' && d.market === 'spot')} minutes={minutes} bubbleMin={bubbleMin} /></div>
+            <div className="h-[640px] 2xl:h-[740px]"><MarketCanvas data={d} macro={scale === 'macro'} spotRangeUsd={spotRangeUsd} minutes={minutes} bubbleMin={bubbleMin} /></div>
             <div className="border-t border-border px-2 py-1.5 text-[9px] text-muted-foreground">Snapshot ≤ {d.market === 'spot' ? '5,000' : '1,000'} levels/side · blank depth = unknown{d.frames.length ? ` · ${d.frames.length}s captured` : ''}</div>
             {d.market === 'perps' && <div className="border-t border-border px-2 py-1.5 text-[9px]"><span><span className="text-bookmap-gold">◆ LIQUIDATIONS</span> <span className="text-muted-foreground">· {((l) => l ? `${d.liquidations.length} observed · last ${clock(l.time)} · ${money(l.price * l.qty)} ${l.side}` : null)(d.liquidations[0]) ?? 'feed connected · waiting for the next forced order (Binance sends these only when they happen)'}</span></span></div>}
           </section>)}

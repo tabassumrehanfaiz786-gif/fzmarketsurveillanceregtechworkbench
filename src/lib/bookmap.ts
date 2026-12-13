@@ -6,6 +6,24 @@ export type Liquidation = { id: string; time: number; price: number; qty: number
 export type VolumeBucket = { minute: number; buy: number; sell: number };
 export type MarketData = { market: Market; status: string; price: number; lastDepth: number; started: number; frames: MacroFrame[]; executions: Execution[]; tape: Execution[]; liquidations: Liquidation[]; volumes: VolumeBucket[]; cvd: number; book: Book | null; tick: number };
 export const MACRO_MIN = 40_000, MACRO_MAX = 100_000, MACRO_BIN = 1000;
+export const SPOT_DEFAULT_RANGE_USD = 50_000;
+export const SPOT_MIN_RANGE_USD = 1_000;
+export const SPOT_MAX_RANGE_USD = 100_000;
+export const SPOT_RANGE_INCREMENT_USD = 10_000;
+export function adjustSpotRangeUsd(rangeUsd: number, direction: -1 | 1) {
+  return Math.min(SPOT_MAX_RANGE_USD, Math.max(SPOT_MIN_RANGE_USD, rangeUsd + direction * SPOT_RANGE_INCREMENT_USD));
+}
+export function spotPriceBounds(center: number, rangeUsd: number) {
+  const radius = Math.max(0, rangeUsd);
+  return { min: Math.max(0, center - radius), max: center + radius };
+}
+export function spotPriceStep(rangeUsd: number) {
+  if (rangeUsd <= 5_000) return 50;
+  if (rangeUsd <= 15_000) return 100;
+  if (rangeUsd <= 30_000) return 250;
+  if (rangeUsd <= 50_000) return 500;
+  return 1000;
+}
 export function emptyMarket(market: Market): MarketData { return { market, status: 'connecting', price: 0, lastDepth: 0, started: 0, frames: [], executions: [], tape: [], liquidations: [], volumes: [], cvd: 0, book: null, tick: 0 }; }
 export function applyMarketDepth(book: Book, event: DepthEvent & { pu?: number }, market: Market, bridged: boolean): 'applied' | 'stale' | 'gap' {
   if (market === 'spot') return applyDepth(book, event);

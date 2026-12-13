@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { binDepth, bubbleRadius, type MarketData } from '@/lib/bookmap';
+import { binDepth, bubbleRadius, spotPriceBounds, spotPriceStep, type MarketData } from '@/lib/bookmap';
 
-export function MarketCanvas({ data, macro, minutes, bubbleMin }: { data: MarketData; macro: boolean; minutes: number; bubbleMin: number }) {
+export function MarketCanvas({ data, macro, minutes, bubbleMin, spotRangeUsd }: { data: MarketData; macro: boolean; minutes: number; bubbleMin: number; spotRangeUsd: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -24,15 +24,18 @@ export function MarketCanvas({ data, macro, minutes, bubbleMin }: { data: Market
     const w = size.w, h = size.h, domW = w < 450 ? 95 : 114, left = 6, top = 12;
     const plotW = w - domW - left, plotH = h - 170;
     const center = Math.round(data.price / 100) * 100;
-    const min = macro ? 40_000 : center - 1500, max = macro ? 100_000 : center + 1500;
-    const step = macro ? 1000 : 50;
+    const spot = data.market === 'spot';
+    const bounds = spot ? spotPriceBounds(center, spotRangeUsd) : macro ? { min: 40_000, max: 100_000 } : { min: center - 1500, max: center + 1500 };
+    const min = bounds.min, max = bounds.max;
+    const step = spot ? spotPriceStep(spotRangeUsd) : macro ? 1000 : 50;
+    const macroDepth = spot ? spotRangeUsd >= 30_000 : macro;
     const end = data.tick || Date.now(), start = end - minutes * 60_000;
     const x = (t: number) => left + (t - start) / (end - start) * plotW;
     const y = (p: number) => top + (max - p) / (max - min) * plotH;
     ctx.fillStyle = color('--bookmap-surface'); ctx.fillRect(0, 0, w, h);
     ctx.font = "9px 'JetBrains Mono', monospace";
     const visible = data.frames.filter(f => f.time >= start && f.time <= end);
-    const shade = (qty: number) => heat[Math.min(6, Math.max(0, Math.floor(Math.log2(1 + qty / (macro ? 15 : 0.3)))))] ?? heat[0] ?? color('--bookmap-cyan');
+    const shade = (qty: number) => heat[Math.min(6, Math.max(0, Math.floor(Math.log2(1 + qty / (macroDepth ? 15 : 0.3)))))] ?? heat[0] ?? color('--bookmap-cyan');
     ctx.save(); ctx.beginPath(); ctx.rect(left, top, plotW, plotH); ctx.clip();
     const cellW = plotW / (minutes * 60), cellH = step / (max - min) * plotH;
     for (const f of visible) {
@@ -76,7 +79,7 @@ export function MarketCanvas({ data, macro, minutes, bubbleMin }: { data: Market
     const bins = data.book ? binDepth(data.book, step, min, max) : new Map<number, number>();
     const maximum = Math.max(1, ...bins.values());
     ctx.fillStyle = color('--card'); ctx.fillRect(left + plotW, top, domW, plotH);
-    const baseStep = macro ? 1000 : 100;
+    const baseStep = spot ? step : macro ? 1000 : 100;
     const labelStep = baseStep * Math.max(1, Math.ceil(12 / (baseStep / (max - min) * plotH)));
     ctx.textAlign = 'left';
     for (let p = max; data.price > 0 && p >= min; p -= labelStep) {
@@ -87,7 +90,7 @@ export function MarketCanvas({ data, macro, minutes, bubbleMin }: { data: Market
       ctx.fillStyle = color('--muted-foreground'); ctx.fillText(String(p), left + plotW + 4, yy + 3);
       ctx.fillStyle = color(p < data.price ? '--up' : '--down'); ctx.fillText(qty ? qty.toFixed(1) : '—', left + plotW + 55, yy + 3);
     }
-    if (data.price >= min && data.price <= max) {
+    if (data.price > 0 && data.price >= min && data.price <= max) {
       const py = y(data.price); ctx.fillStyle = color('--bookmap-cyan'); ctx.fillRect(left + plotW, py - 9, domW, 18);
       ctx.fillStyle = color('--background'); ctx.fillText(data.price.toFixed(2), left + plotW + 5, py + 3);
     }
@@ -122,6 +125,6 @@ export function MarketCanvas({ data, macro, minutes, bubbleMin }: { data: Market
       ctx.fillStyle = color('--card'); ctx.fillRect(5, 5, Math.min(w - 10, ctx.measureText(label).width + 16), 22);
       ctx.textAlign = 'left'; ctx.fillStyle = color('--foreground'); ctx.fillText(label, 12, 19);
     }
-  }, [data, macro, minutes, bubbleMin, size]);
+  }, [data, macro, minutes, bubbleMin, size, spotRangeUsd]);
   return <div ref={host} className="relative h-full min-h-[600px] min-w-0"><canvas ref={canvas} aria-label={`${data.market === 'spot' ? 'Spot' : 'Perpetual'} live liquidity heatmap, executed trades, depth ladder, volume and CVD`} className="absolute inset-0 h-full w-full cursor-crosshair" onPointerMove={e => { const r = e.currentTarget.getBoundingClientRect(); pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top }; setSize(s => ({ ...s })); }} onPointerLeave={() => { pointer.current = null; setSize(s => ({ ...s })); }} /></div>;
 }
